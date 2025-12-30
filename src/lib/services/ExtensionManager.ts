@@ -9,13 +9,9 @@ import {
  */
 export class ExtensionManager {
   private static instance: ExtensionManager;
-  private baseUrl =
-    'https://raw.githubusercontent.com/Zenda-Cross/vega-providers/refs/heads/main';
 
   private testMode = false;
   private baseUrlTestMode = '';
-
-  private manifestUrl = `${this.baseUrl}/manifest.json`;
 
   // Test mode configuration
   private testModuleCacheExpiry = 200000;
@@ -44,27 +40,60 @@ export class ExtensionManager {
         }
       }
 
-      const manifestUrl = this.testMode
-        ? `${this.baseUrlTestMode}/manifest.json`
-        : this.manifestUrl;
-      console.log('Fetching manifest from:', manifestUrl);
-      const response = await axios.get(manifestUrl, {
-        timeout: 10000,
-      });
+      let providers: ProviderExtension[] = [];
 
-      if (!response.data || !Array.isArray(response.data)) {
-        throw new Error('Invalid manifest format');
+      if (this.testMode) {
+        const manifestUrl = `${this.baseUrlTestMode}/manifest.json`;
+        console.log('Fetching test manifest from:', manifestUrl);
+        const response = await axios.get(manifestUrl, { timeout: 10000 });
+        if (response.data && Array.isArray(response.data)) {
+           providers = response.data.map((item: any) => ({
+             ...item,
+             baseUrl: this.baseUrlTestMode,
+             installed: false,
+           }));
+        }
+      } else {
+        const repos = extensionStorage.getExtensionRepos();
+        console.log(`Fetching manifests from ${repos.length} repositories`);
+
+        const promises = repos.map(async (repoUrl) => {
+            try {
+                let manifestUrl = repoUrl;
+                let baseUrl = repoUrl;
+
+                if (repoUrl.endsWith('.json')) {
+                    manifestUrl = repoUrl;
+                    baseUrl = repoUrl.substring(0, repoUrl.lastIndexOf('/'));
+                } else {
+                    baseUrl = repoUrl.endsWith('/') ? repoUrl.slice(0, -1) : repoUrl;
+                    manifestUrl = `${baseUrl}/manifest.json`;
+                }
+
+                console.log(`Fetching manifest from: ${manifestUrl}`);
+                const response = await axios.get(manifestUrl, { timeout: 10000 });
+
+                if (response.data && Array.isArray(response.data)) {
+                    return response.data.map((item: any) => ({
+                        value: item.value,
+                        display_name: item.display_name,
+                        disabled: item.disabled || false,
+                        version: item.version,
+                        icon: item.icon || '',
+                        type: item.type || 'global',
+                        installed: false,
+                        baseUrl: baseUrl
+                    }));
+                }
+            } catch (err) {
+                console.error(`Failed to fetch manifest from ${repoUrl}`, err);
+            }
+            return [];
+        });
+
+        const results = await Promise.all(promises);
+        providers = results.flat();
       }
-
-      const providers: ProviderExtension[] = response.data.map((item: any) => ({
-        value: item.value,
-        display_name: item.display_name,
-        disabled: item.disabled || false,
-        version: item.version,
-        icon: item.icon || '',
-        type: item.type || 'global',
-        installed: false,
-      }));
 
       // Cache the manifest
       extensionStorage.setManifestCache(providers);
@@ -85,6 +114,20 @@ export class ExtensionManager {
   }
 
   /**
+   * Add a repository URL
+   */
+  addRepository(url: string): void {
+      extensionStorage.addExtensionRepo(url);
+  }
+
+  /**
+   * Remove a repository URL
+   */
+  removeRepository(url: string): void {
+      extensionStorage.removeExtensionRepo(url);
+  }
+
+  /**
    * Download and cache provider modules
    */
   async downloadProviderModules(
@@ -95,6 +138,21 @@ export class ExtensionManager {
       return this.downloadTestProviderModule(providerValue);
     }
     try {
+      const availableProviders = extensionStorage.getAvailableProviders();
+      const installedProviders = extensionStorage.getInstalledProviders();
+
+      const provider = availableProviders.find(p => p.value === providerValue) ||
+                       installedProviders.find(p => p.value === providerValue);
+
+      if (!provider) {
+          throw new Error(`Provider ${providerValue} not found in available or installed providers.`);
+      }
+
+      const baseUrl = provider.baseUrl;
+      if (!baseUrl) {
+           throw new Error(`Base URL not found for provider ${providerValue}.`);
+      }
+
       const requiredFiles = ['posts', 'meta', 'stream', 'catalog'];
       const optionalFiles = ['episodes'];
       const allFiles = [...requiredFiles, ...optionalFiles];
@@ -102,7 +160,7 @@ export class ExtensionManager {
       const modules: Record<string, string> = {};
       const downloadPromises = allFiles.map(async fileName => {
         try {
-          const url = `${this.baseUrl}/dist/${providerValue}/${fileName}.js`;
+          const url = `${baseUrl}/dist/${providerValue}/${fileName}.js`;
           console.log(`Downloading: ${url}`);
 
           const response = await axios.get(url, {

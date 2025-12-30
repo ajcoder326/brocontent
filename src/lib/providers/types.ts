@@ -73,6 +73,7 @@ export interface Link {
 export interface Catalog {
   title: string;
   filter: string;
+  layout?: 'slider' | 'grid' | 'list';
 }
 
 export interface ProviderType {

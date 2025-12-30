@@ -9,6 +9,8 @@ import {
   Alert,
   RefreshControl,
   Image,
+  Modal,
+  TextInput,
 } from 'react-native';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {SettingsStackParamList} from '../../App';
@@ -56,6 +58,9 @@ const Extensions = ({navigation}: Props) => {
   const [updatingProvider, setUpdatingProvider] = useState<string | null>(null);
   const [updateInfos, setUpdateInfos] = useState<UpdateInfo[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [showAddRepo, setShowAddRepo] = useState(false);
+  const [repoUrl, setRepoUrl] = useState('');
+
   // Load providers on component mount
   useEffect(() => {
     const initializeExtensions = async () => {
@@ -250,6 +255,21 @@ const Extensions = ({navigation}: Props) => {
       setRefreshing(false);
     }
   };
+
+  const handleAddRepo = () => {
+      if (!repoUrl.trim()) return;
+
+      try {
+          // Basic validation or logic to normalize url could go here
+          extensionManager.addRepository(repoUrl.trim());
+          setRepoUrl('');
+          setShowAddRepo(false);
+          handleRefresh(); // Refresh to fetch from new repo
+          Alert.alert('Success', 'Repository added successfully');
+      } catch (e) {
+          Alert.alert('Error', 'Failed to add repository');
+      }
+  };
   const renderProviderCard = ({item}: {item: ProviderExtension}) => {
     if (!item || !item.value) return null;
     const isActive = activeExtensionProvider?.value === item.value;
@@ -387,10 +407,55 @@ const Extensions = ({navigation}: Props) => {
           <AntDesign name="arrowleft" size={24} color="white" />
         </TouchableOpacity>
         <Text className="text-white text-xl font-semibold">Providers</Text>
-        <TouchableOpacity onPress={handleRefresh}>
-          <Feather name="refresh-cw" size={24} color={primary} />
-        </TouchableOpacity>
+        <View className="flex-row gap-4">
+            <TouchableOpacity onPress={() => setShowAddRepo(true)}>
+            <AntDesign name="plus" size={24} color={primary} />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={handleRefresh}>
+            <Feather name="refresh-cw" size={24} color={primary} />
+            </TouchableOpacity>
+        </View>
       </View>
+
+      <Modal
+        animationType="slide"
+        transparent={true}
+        visible={showAddRepo}
+        onRequestClose={() => setShowAddRepo(false)}
+      >
+        <View className="flex-1 justify-center items-center bg-black/80">
+          <View className="bg-[#1A1A1A] w-[90%] p-6 rounded-2xl border border-gray-700">
+            <Text className="text-white text-xl font-bold mb-4">Add Repository</Text>
+            <Text className="text-gray-400 text-sm mb-4">Enter the URL of the extension repository manifest or a direct link to a provider JSON.</Text>
+
+            <TextInput
+              className="bg-[#333] text-white p-4 rounded-xl mb-4"
+              placeholder="https://..."
+              placeholderTextColor="#666"
+              value={repoUrl}
+              onChangeText={setRepoUrl}
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+
+            <View className="flex-row justify-end gap-3">
+              <TouchableOpacity
+                onPress={() => setShowAddRepo(false)}
+                className="px-4 py-2 rounded-lg"
+              >
+                <Text className="text-gray-400 font-medium">Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={handleAddRepo}
+                className="px-6 py-2 rounded-lg"
+                style={{backgroundColor: primary}}
+              >
+                <Text className="text-white font-bold">Add</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
       {/* Tabs */}
       <View className="flex-row bg-quaternary mx-4 mt-4 rounded-xl">
         <TouchableOpacity
