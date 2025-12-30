@@ -6,6 +6,7 @@ import {
   Text,
 } from 'react-native';
 import Slider from '../../components/Slider';
+import Grid from '../../components/Grid';
 import React, {useCallback, useMemo, useRef, useState} from 'react';
 import HeroOptimized from '../../components/Hero';
 import {mainStorage} from '../../lib/storage';
@@ -111,15 +112,28 @@ const Home = ({}: Props) => {
 
   // Memoized content sliders
   const contentSliders = useMemo(() => {
-    return homeData.map((item, index) => (
-      <Slider
-        isLoading={false}
-        key={`content-${item.filter}-${index}`}
-        title={item.title}
-        posts={item.Posts}
-        filter={item.filter}
-      />
-    ));
+    return homeData.map((item, index) => {
+      if (item.layout === 'grid') {
+        return (
+          <Grid
+            isLoading={false}
+            key={`content-${item.filter}-${index}`}
+            title={item.title}
+            posts={item.Posts}
+            filter={item.filter}
+          />
+        );
+      }
+      return (
+        <Slider
+          isLoading={false}
+          key={`content-${item.filter}-${index}`}
+          title={item.title}
+          posts={item.Posts}
+          filter={item.filter}
+        />
+      );
+    });
   }, [homeData]);
 
   // Memoized error message

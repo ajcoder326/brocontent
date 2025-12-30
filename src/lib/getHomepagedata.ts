@@ -6,6 +6,7 @@ export interface HomePageData {
   title: string;
   Posts: Post[];
   filter: string;
+  layout?: 'slider' | 'grid' | 'list';
   error?: string;
 }
 
@@ -40,6 +41,7 @@ export const getHomePageDataOptimized = async (
         title: item.title,
         Posts: data || [],
         filter: item.filter,
+        layout: item.layout,
       };
     } catch (error) {
       console.error(`❌ Failed to fetch ${item.title}:`, error);

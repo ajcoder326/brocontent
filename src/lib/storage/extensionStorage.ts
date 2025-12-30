@@ -13,6 +13,7 @@ export interface ProviderExtension {
   installed: boolean;
   installedAt?: number;
   lastUpdated?: number;
+  baseUrl?: string;
 }
 
 /**
@@ -40,6 +41,7 @@ export enum ExtensionKeys {
   PROVIDER_MODULES = 'providerModules',
   MANIFEST_CACHE = 'manifestCache',
   LAST_MANIFEST_FETCH = 'lastManifestFetch',
+  EXTENSION_REPOS = 'extensionRepos',
 }
 
 /**
@@ -220,6 +222,35 @@ export class ExtensionStorage {
   }
 
   /**
+   * Get extension repositories
+   */
+  getExtensionRepos(): string[] {
+    return (
+      mainStorage.getArray<string>(ExtensionKeys.EXTENSION_REPOS) || []
+    );
+  }
+
+  /**
+   * Add extension repository
+   */
+  addExtensionRepo(url: string): void {
+    const repos = this.getExtensionRepos();
+    if (!repos.includes(url)) {
+      repos.push(url);
+      mainStorage.setArray(ExtensionKeys.EXTENSION_REPOS, repos);
+    }
+  }
+
+  /**
+   * Remove extension repository
+   */
+  removeExtensionRepo(url: string): void {
+    const repos = this.getExtensionRepos();
+    const filtered = repos.filter(repo => repo !== url);
+    mainStorage.setArray(ExtensionKeys.EXTENSION_REPOS, filtered);
+  }
+
+  /**
    * Clear all extension data
    */
   clearAll(): void {
@@ -228,6 +259,7 @@ export class ExtensionStorage {
     mainStorage.delete(ExtensionKeys.PROVIDER_MODULES);
     mainStorage.delete(ExtensionKeys.MANIFEST_CACHE);
     mainStorage.delete(ExtensionKeys.LAST_MANIFEST_FETCH);
+    mainStorage.delete(ExtensionKeys.EXTENSION_REPOS);
   }
 }
 
